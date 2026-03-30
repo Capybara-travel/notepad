@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>网页记事本</title>
+  <style>
+    :root {
+      --bg: #f4f2ee;
+      --surface: #fffcf7;
+      --border: #e2ddd4;
+      --text: #2c2825;
+      --muted: #6b6560;
+      --accent: #3d6b5c;
+      --accent-hover: #325a4d;
+      --danger: #b54a4a;
+      --danger-hover: #943d3d;
+      --shadow: 0 12px 40px rgba(44, 40, 37, 0.08);
+      --radius: 14px;
+      --font: "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font);
+      color: var(--text);
+      background:
+        radial-gradient(ellipse 120% 80% at 50% -20%, #e8e4dc 0%, transparent 50%),
+        var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: clamp(1.25rem, 4vw, 2.5rem);
+    }
+
+    .app {
+      width: min(720px, 100%);
+    }
+
+    header {
+      margin-bottom: 1.25rem;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 0.35rem;
+      font-size: clamp(1.35rem, 3vw, 1.65rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: min(420px, 55vh);
+      margin: 0;
+      padding: 1.25rem 1.35rem;
+      border: none;
+      resize: vertical;
+      font: inherit;
+      font-size: 1rem;
+      line-height: 1.65;
+      color: var(--text);
+      background: transparent;
+      outline: none;
+    }
+
+    textarea::placeholder {
+      color: #a8a29e;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.85rem 1rem;
+      border-top: 1px solid var(--border);
+      background: linear-gradient(to bottom, #faf8f5, var(--surface));
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 0.55rem 1.15rem;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-save {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-save:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-clear {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid #e5c8c8;
+    }
+
+    .btn-clear:hover {
+      background: #fdf5f5;
+      border-color: var(--danger);
+    }
+
+    .status {
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+
+    .status.saved {
+      color: var(--accent);
+    }
+
+    footer {
+      margin-top: 1.5rem;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>记事本</h1>
+      <p class="subtitle">输入文字后点击保存，刷新页面内容仍会保留</p>
+    </header>
+
+    <div class="panel">
+      <textarea
+        id="note"
+        placeholder="在这里写下你的想法…"
+        spellcheck="true"
+      ></textarea>
+      <div class="toolbar">
+        <div class="actions">
+          <button type="button" class="btn-save" id="btnSave">保存</button>
+          <button type="button" class="btn-clear" id="btnClear">清除</button>
+        </div>
+        <div class="status" id="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <footer>内容保存在本机浏览器中</footer>
+  </div>
+
+  <script>
+    (function () {
+      var KEY = "web-notepad-content";
+      var note = document.getElementById("note");
+      var btnSave = document.getElementById("btnSave");
+      var btnClear = document.getElementById("btnClear");
+      var status = document.getElementById("status");
+
+      function load() {
+        try {
+          var saved = localStorage.getItem(KEY);
+          if (saved !== null) note.value = saved;
+        } catch (e) {
+          status.textContent = "无法读取本地存储";
+        }
+      }
+
+      function showSaved() {
+        status.textContent = "已保存";
+        status.classList.add("saved");
+        clearTimeout(showSaved._t);
+        showSaved._t = setTimeout(function () {
+          status.textContent = "";
+          status.classList.remove("saved");
+        }, 2200);
+      }
+
+      function save() {
+        try {
+          localStorage.setItem(KEY, note.value);
+          showSaved();
+        } catch (e) {
+          status.textContent = "保存失败（存储已满或已禁用）";
+          status.classList.remove("saved");
+        }
+      }
+
+      function clearNote() {
+        if (note.value.trim() === "") return;
+        if (!confirm("确定要清空全部内容吗？")) return;
+        note.value = "";
+        try {
+          localStorage.removeItem(KEY);
+        } catch (e) {}
+        status.textContent = "已清除";
+        status.classList.remove("saved");
+        clearTimeout(showSaved._t);
+        setTimeout(function () {
+          if (status.textContent === "已清除") status.textContent = "";
+        }, 2000);
+      }
+
+      load();
+
+      btnSave.addEventListener("click", save);
+      btnClear.addEventListener("click", clearNote);
+
+      document.addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+          e.preventDefault();
+          save();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
